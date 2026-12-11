@@ -64,3 +64,11 @@ desktop.ini
 # ── Logs ──────────────────────────────────────────────────────
 *.log
 batch_ingest_*.log
+
+# MongoDB backups and dumps
+*.archive
+*.archive.gz
+backup_*
+dump/
+*.bson
+*.bson.gz
