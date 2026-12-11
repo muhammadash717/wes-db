@@ -1,0 +1,26 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: wes_variantdb
+    restart: unless-stopped
+    command:
+      - --wiredTigerCacheSizeGB=${MONGO_CACHE_GB:-16}      # dataset is ~8 GB; don't let Mongo take half of the 120 GB
+      - --wiredTigerCollectionBlockCompressor=zstd         # smaller files = fewer HDD reads (new collections only)
+      - --slowms=100                                       # log queries slower than 100 ms
+    mem_limit: ${MONGO_MEM_LIMIT:-32g}                     # leaves the rest of the server for your other work
+    cpus: ${MONGO_CPUS:-8}
+    ports:
+      # Bound to localhost by default. Set MONGO_BIND=0.0.0.0 only if another machine must connect.
+      - "${MONGO_BIND:-127.0.0.1}:${MONGO_PORT:-27017}:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE}
+      MONGO_DATABASE: ${MONGO_DATABASE}                    # read by init_indexes.js
+    volumes:
+      # For HDD -> SSD later, replace the named volume with a bind mount, e.g. /mnt/ssd/mongo:/data/db
+      - mongo_data:/data/db
+      - ./db/init_indexes.js:/docker-entrypoint-initdb.d/init_indexes.js:ro
+
+volumes:
+  mongo_data:
