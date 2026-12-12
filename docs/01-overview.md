@@ -61,19 +61,7 @@ flowchart LR
 * Nothing in the query layer writes to the data collections. Only the `ingestion/` tools do. (The web app writes only to
   the `users` collection, which holds login accounts.)
 
-## 1.2 What is stored, and how much
-
-The numbers below are the current production size; the design targets "hundreds to a few thousand samples".
-
-| Item | Approximate size |
-|---|---|
-| Samples | 402 |
-| Unique variants | ~500,000 |
-| Variants per sample | ~38,000 |
-| Genotype records (sample x variant) | ~15 million |
-| Genes in the reference table | ~20,000 |
-
-## 1.3 Design principles (why it looks the way it does)
+## 1.2 Design principles (why it looks the way it does)
 
 The database is organised for fast *reads* on a server with spinning disks (HDD) that also runs other workloads.
 Each rule below removes a specific cost:
@@ -88,7 +76,7 @@ Each rule below removes a specific cost:
 | **Null / NaN values are not stored; numbers are numbers** | Strings such as `"71774498"`, `"NaN"`, `null` leaves | Smaller documents, correct numeric range queries |
 | **Exact `$in` lookups instead of case-insensitive regex** where the set of values is small | `{$regex: "^pathogenic$", $options: "i"}` | A case-insensitive regex cannot use an index efficiently |
 
-## 1.4 Glossary
+## 1.3 Glossary
 
 | Term | Meaning in this project |
 |---|---|
@@ -115,7 +103,7 @@ Each rule below removes a specific cost:
 | **Matched HPO terms / count / ratio** | Match between the patient's phenotype terms and the gene's HPO terms, also computed upstream and stored per sample and variant |
 | **Batch** | An optional label (e.g. `batch_01`) you attach to samples when ingesting them |
 
-## 1.5 Scope and limitations
+## 1.4 Scope and limitations
 
 * The REST API and the web app are **read-only** for variant data.
 * **Annotation is frozen at first ingest.** A variant's annotation (ClinVar class, gnomAD frequency, ...) is stored the
@@ -127,7 +115,7 @@ Each rule below removes a specific cost:
 * This is a research database. It does not implement audit-grade access control or de-identification; sample IDs are
   whatever you supply, so do not use patient names as sample IDs if the data may leave a controlled environment.
 
-## 1.6 Where to go next
+## 1.5 Where to go next
 
 | I want to... | Read |
 |---|---|
