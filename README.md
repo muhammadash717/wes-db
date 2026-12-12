@@ -54,14 +54,6 @@ cp env.example .env  # set a real password before any deployment
 docker compose up -d
 ```
 
-`db/init_indexes.js` runs automatically **only the first time, on an empty data volume**.
-For an existing database apply it by hand:
-
-```bash
-docker exec -i wes_variantdb mongosh -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" \
-    --authenticationDatabase admin "$MONGO_DATABASE" < db/init_indexes.js
-```
-
 ### 2 - Create a Python venv and install dependencies
 
 ```bash
@@ -76,10 +68,6 @@ pip install -r requirements.txt
 python3 flask_frontend/create_user.py
 python3 flask_frontend/app.py               # http://127.0.0.1:5000
 ```
-> Flask frontend notes (schema v2): search results and the filtered sample views get a rebuilt `cohort.samples` carrier list
-> from `genotypes` (`db_queries.attach_carriers`); the "All Variants" sample view only shows that sample's genotype (`sample`).
-> Dashboard charts are cached for 10 minutes (and recomputed when the variant/sample counts change).
-> The Werkzeug debugger is off unless you start the app with `FLASK_DEBUG=1`.
 
 ### 4 - Enable the JSON endpoints
 
@@ -107,8 +95,6 @@ python -m ingestion.ingest --file sample.tsv --sample-id S001 --batch batch_01
 python -m ingestion.verify_db
 ```
 
-No frequency step is needed any more.
-
 All `ingest` options:
 
 ```
@@ -131,36 +117,6 @@ If an ingest fails half way, `ingestion_log` shows `failed`. Re-run the same com
 
 ---
 
-## Migrating from the v1 layout (rebuild from the TSVs)
-
-The v1 and v2 layouts cannot share a database, so rebuild from the original TSVs.
-
-```bash
-# 0. Keep a backup of the old database (restore later with mongorestore --archive --gzip)
-docker exec wes_variantdb sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
-    --authenticationDatabase admin --archive --gzip' > backup_v1.archive.gz
-
-# 1. Drop the old container + volume (check the volume name with: docker volume ls)
-docker compose down
-docker volume rm genvardb-mongodb_mongo_data
-
-# 2. Update .env from env.example, then start the new database (indexes are created on first start)
-docker compose up -d
-docker logs wes_variantdb 2>&1 | grep "All indexes created"
-
-# 3. Load genes, then every sample (sequentially)
-source .venv/bin/activate
-python -m ingestion.load_genes --file supplementary/gene_hpo_omim.tsv
-ls sample_files | while read file; do
-    python -m ingestion.ingest --file sample_files/"${file}" --sample-id "${file%.tsv}" --batch batch_01
-done
-
-# 4. Verify
-python -m ingestion.verify_db
-```
-
----
-
 ## Project structure
 
 ```
@@ -175,7 +131,7 @@ GenMongoDB/
 │   ├── app.py                      Main Flask app script
 │   ├── create_user.py              Script to create/list flask users
 │   ├── db_queries.py               Functions for pre-defined DB queries
-│   ├── static/  templates/
+│   └── static/  templates/
 ├── ingestion
 │   ├── load_genes.py               Gene/HPO/OMIM TSV -> `genes`
 │   ├── ingest.py                   CLI - loads one sample TSV (variants + genotypes + sample)
@@ -183,9 +139,9 @@ GenMongoDB/
 │   ├── validate_tsv.py             Pre-ingest column and data sanity check
 │   ├── recompute_cohort.py         Repair: rebuild cohort counters from genotypes
 │   └── verify_db.py                Post-load consistency checks
-├── requirements.txt
+├── requirements.txt                Python dependencies
 ├── sample_files/                   Sample TSVs
-└── supplementary
+└── supplementary                   Supplementary Files
     ├── column_names.txt            Annotation columns in the sample TSV
     ├── gene_hpo_omim.tsv           Gene / HPO / OMIM reference table
     └── schema_v2.md                Field-level schema contract
@@ -218,7 +174,6 @@ novel          true   (stored only when absent from gnomAD, dbSNP and ClinVar)
 
 cohort{}       sample_count, het_count, hom_count
 ```
-Null and NaN fields are not stored. Queries such as `{"pop_freq.gnomad_exomes_af": None}` still match them.
 
 ### `genes`
 
@@ -328,6 +283,14 @@ export_tsv(by_omim("Usher"), "usher_variants.tsv")
 
 ## Monitoring
 
+```bash
+docker stats wes_variantdb      # container CPU / memory
+iostat -x 5                     # host disk: %util near 100 and high r_await = the HDD is the limit
+
+docker exec -it wes_variantdb mongosh -u admin -p admin --authenticationDatabase admin wes_variants
+# For commands below
+```
+
 ```js
 // mongosh: log and inspect slow queries
 db.setProfilingLevel(1, { slowms: 100 })
@@ -340,11 +303,6 @@ db.variants.aggregate([{ $indexStats: {} }])
 db.genotypes.find({ sample_id: "S001", acmg_class: "Pathogenic" }).explain("executionStats")
 ```
 
-```bash
-docker stats wes_variantdb      # container CPU / memory
-iostat -x 5                     # host disk: %util near 100 and high r_await = the HDD is the limit
-```
-
 ---
 
 ## Security
@@ -352,6 +310,20 @@ iostat -x 5                     # host disk: %util near 100 and high r_await = t
 Default credentials (`admin` / `admin`) are for local development only.
 
 Before any network-accessible deployment:
+
 1. Set strong passwords in `.env`
 2. MongoDB is published on `127.0.0.1` by default (`MONGO_BIND`); never expose port `27017` to the internet
 3. Never commit `.env`
+
+
+---
+
+## Notes
+
+`db/init_indexes.js` runs automatically **only the first time, on an empty data volume**.
+For an existing database apply it by hand:
+
+```bash
+docker exec -i wes_variantdb mongosh -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" \
+    --authenticationDatabase admin "$MONGO_DATABASE" < db/init_indexes.js
+```

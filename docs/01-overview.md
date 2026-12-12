@@ -12,10 +12,6 @@ work with them:
 
 Data gets in through a small set of command-line tools in `ingestion/`.
 
-> **Schema version.** This documentation describes **schema v2**. If you are looking at an older database that has
-> `cohort.samples` arrays inside variants and a `variants` list inside samples, that is v1; see
-> [section 11.6](11-developer-guide.md#116-migration-notes-v1--v2) for what changed.
-
 ---
 
 ## 1.1 Architecture
