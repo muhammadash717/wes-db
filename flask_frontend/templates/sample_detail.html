@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Sample {{ sample_id }} · GenMongoDB{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('samples') }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i> Back to Samples</a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h3 class="fw-bold"><i class="fa-solid fa-vial text-primary me-2"></i>Sample: {{ sample_id }}</h3>
+        <div class="row mt-3">
+            <div class="col-md-3"><strong>Batch:</strong> {{ info.metadata.batch or 'N/A' }}</div>
+            <div class="col-md-3"><strong>Total Variants:</strong> {{ info.stats.total_variants }}</div>
+            <div class="col-md-3"><strong>Heterozygous:</strong> {{ info.stats.het_count }}</div>
+            <div class="col-md-3"><strong>Homozygous:</strong> {{ info.stats.hom_count }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-bold"><i class="fa-solid fa-filter text-primary me-1"></i>Sample Variants Filter</span>
+        <div class="btn-group" role="group">
+            <!-- Colored Buttons: Red, Yellow, Blue, Green -->
+            <button class="btn btn-outline-danger active filter-btn" data-filter="rare_pathogenic">Rare Pathogenic</button>
+            <button class="btn btn-outline-warning filter-btn" data-filter="priority_20">Priority Score > 20</button>
+            <button class="btn btn-outline-primary filter-btn" data-filter="unique">Unique Variants</button>
+            <button class="btn btn-outline-success filter-btn" data-filter="all">All Variants</button>
+        </div>
+    </div>
+    <div class="card-body" id="sample-variants-wrapper"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const sampleId = "{{ sample_id }}";
+
+function loadSampleVariants(filterType) {
+    const filterLabel = $(`.filter-btn[data-filter="${filterType}"]`).text().trim();
+    setPageTitle(`Sample ${sampleId}`, `${filterLabel} (loading\u2026)`);
+    $.getJSON(`/api/samples/${sampleId}/variants?filter=${filterType}`, function(data) {
+        setPageTitle(`Sample ${sampleId}`, `${filterLabel} (${data.length} variants)`);
+        // We now just pass the data! Columns are extracted and grouped dynamically.
+        createInteractiveTable('#sample-variants-wrapper', data, `sample_${sampleId}_${filterType}.tsv`);
+    });
+}
+
+$(document).ready(function() {
+    loadSampleVariants('rare_pathogenic');
+
+    $('.filter-btn').click(function() {
+        $('.filter-btn').removeClass('active');
+        $(this).addClass('active');
+        loadSampleVariants($(this).data('filter'));
+    });
+});
+</script>
+{% endblock %}

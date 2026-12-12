@@ -15,6 +15,7 @@ import os
 import re
 import csv
 import time
+import threading
 from urllib.parse import quote_plus
 from dotenv import load_dotenv
 from pymongo import MongoClient
@@ -239,7 +240,7 @@ def by_position(chr: str, start: int, end: int = None):
 
 def by_ref_alt(chr: str, pos: int, ref: str, alt: str):
     # Search by chr, pos, ref, and alt.
-    query = {"chr": _norm_chr(chr), "pos": int(pos), "ref": ref, "alt": alt}
+    query = {"chr": _norm_chr(chr), "pos": int(pos), "ref": ref.strip().upper(), "alt": alt.strip().upper()}  # alleles are stored upper-case
     return _finish(list(variants.find(query)))
 
 def by_omim(disease_name: str):
@@ -265,6 +266,84 @@ def get_carriers(variant_id: str):
     # Samples carrying a variant (replaces the old cohort.samples list).
     return list(genotypes.find({"variant_id": variant_id}, {"_id": 0, "variant_id": 0})
                 .sort("priority_score", -1))
+
+def attach_carriers(docs: list) -> list:
+    """
+    Rebuild the old `cohort.samples` list on each variant: [{_id, genotype, zygosity, priority_score, ...}].
+    One indexed query (genotypes: variant_id + sample_id) per 5000 variants.
+    Use it for result sets of a sensible size (searches, filtered sample views), not for "all variants of a sample".
+    """
+    ids = [d["_id"] for d in docs]
+    proj = {"_id": 0, "variant_id": 1, "sample_id": 1, **{f: 1 for f in GENO_FIELDS}}
+    by_variant: dict = {}
+    for i in range(0, len(ids), 5000):
+        for g in genotypes.find({"variant_id": {"$in": ids[i:i + 5000]}}, proj):
+            vid, sid = g.pop("variant_id"), g.pop("sample_id")
+            by_variant.setdefault(vid, []).append({"_id": sid, **g})
+    for d in docs:
+        carriers = by_variant.get(d["_id"], [])
+        carriers.sort(key=lambda s: s.get("priority_score", 0), reverse=True)
+        d.setdefault("cohort", {})["samples"] = carriers
+    return docs
+
+
+# -------------------------------------------------------------------
+# Dashboard charts (cached: the numbers only change when samples are ingested)
+# -------------------------------------------------------------------
+
+_dash_cache = {"key": None, "ts": 0.0, "data": None}
+_dash_lock = threading.Lock()
+FREQ_LOWER_BOUNDS = [0.0, 0.01, 0.05, 0.1, 0.5]    # < 1%, 1-5%, 5-10%, 10-50%, > 50% of the cohort
+
+
+def _top_genes(match: dict = None, limit: int = 10) -> list:
+    pipeline = ([{"$match": match}] if match else []) + [
+        {"$group": {"_id": "$gene_symbol", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+        {"$limit": limit},
+    ]
+    return list(variants.aggregate(pipeline, allowDiskUse=True))
+
+
+def _frequency_bins(total_samples: int) -> list:
+    """
+    5 ordered bins of cohort frequency. cohort.frequency is no longer stored, so the frequency
+    thresholds are converted to sample_count thresholds (frequency = sample_count / total_samples).
+    """
+    if total_samples <= 0:
+        return [{"_id": b, "count": 0} for b in FREQ_LOWER_BOUNDS]
+    lowers = [b * total_samples for b in FREQ_LOWER_BOUNDS]
+    rows = variants.aggregate([{"$bucket": {
+        "groupBy": "$cohort.sample_count",
+        "boundaries": lowers + [total_samples + 1],
+        "default": "Unknown",
+        "output": {"count": {"$sum": 1}},
+    }}])
+    bucketed = {r["_id"]: r["count"] for r in rows}
+    # always exactly 5 bins ($bucket omits empty ones and adds "Unknown")
+    return [{"_id": FREQ_LOWER_BOUNDS[i], "count": bucketed.get(lowers[i], 0)} for i in range(len(lowers))]
+
+
+def get_dashboard_charts(ttl: int = 600) -> dict:
+    """All dashboard chart data. Cached for `ttl` seconds and recomputed early when the variant/sample counts change."""
+    key = (samples.estimated_document_count(), variants.estimated_document_count())
+    with _dash_lock:
+        c = _dash_cache
+        if c["data"] is not None and c["key"] == key and time.time() - c["ts"] < ttl:
+            return c["data"]
+        data = {
+            "top_genes_all": _top_genes(),
+            "top_genes_plp": _top_genes({"acmg.acmg_classification": {"$in": PRIORITY_CLASSES}}),
+            "top_genes_indels": _top_genes({"$expr": {"$ne": [{"$strLenCP": "$ref"}, {"$strLenCP": "$alt"}]}}),
+            "acmg_dist": list(variants.aggregate([
+                {"$group": {"_id": "$acmg.acmg_classification", "count": {"$sum": 1}}}])),
+            "effect_dist": list(variants.aggregate([
+                {"$group": {"_id": "$effect", "count": {"$sum": 1}}},
+                {"$sort": {"count": -1}}, {"$limit": 8}])),
+            "freq_bins": _frequency_bins(samples.estimated_document_count()),
+        }
+        c.update(key=key, ts=time.time(), data=data)
+        return data
 
 
 # -------------------------------------------------------------------

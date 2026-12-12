@@ -2,6 +2,22 @@
 
 A MongoDB-based database for storing, tracking, and analysing genetic variants from Whole Exome Sequencing.
 
+> **Schema v2.** Gene/HPO/OMIM data is stored once per gene, sample genotypes live in their own collection,
+> and cohort frequency is computed at query time. See `supplementary/schema_v2.md` for the exact field contract.
+
+---
+
+## Documentation
+
+Full documentation is in [`docs/`](docs/README.md):
+
+| | |
+|---|---|
+| [Overview](docs/01-overview.md) · [Installation](docs/02-installation.md) · [Data model](docs/03-data-model.md) | what it is, how to set it up, every collection / field / index |
+| [Ingestion](docs/04-ingestion.md) | loading genes and samples, validation, recovery, verification |
+| [Python](docs/05-querying-python.md) · [mongosh](docs/06-querying-mongosh.md) · [REST API](docs/07-rest-api.md) · [Web app](docs/08-web-frontend.md) | ways to query the data |
+| [Operations](docs/09-operations.md) · [Troubleshooting](docs/10-troubleshooting.md) · [Developer guide](docs/11-developer-guide.md) | backup, monitoring, security, fixing problems, extending the code |
+
 ---
 
 ## Database `wes_variants` Architecture
@@ -23,7 +39,7 @@ A MongoDB-based database for storing, tracking, and analysing genetic variants f
 To filter by frequency, filter on `cohort.sample_count` (the total is a constant).
 
 `python -m ingestion.recompute_cohort` rebuilds the counters from `genotypes`. It is only for repair
-(interrupted ingest, manual edits).
+(interrupted ingest, manual edits); `compute_frequencies.py` no longer exists.
 
 ---
 
@@ -36,6 +52,14 @@ Credentials and resource limits are read from `.env`. Copy the template first:
 ```bash
 cp env.example .env  # set a real password before any deployment
 docker compose up -d
+```
+
+`db/init_indexes.js` runs automatically **only the first time, on an empty data volume**.
+For an existing database apply it by hand:
+
+```bash
+docker exec -i wes_variantdb mongosh -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" \
+    --authenticationDatabase admin "$MONGO_DATABASE" < db/init_indexes.js
 ```
 
 ### 2 - Create a Python venv and install dependencies
@@ -52,6 +76,10 @@ pip install -r requirements.txt
 python3 flask_frontend/create_user.py
 python3 flask_frontend/app.py               # http://127.0.0.1:5000
 ```
+> Flask frontend notes (schema v2): search results and the filtered sample views get a rebuilt `cohort.samples` carrier list
+> from `genotypes` (`db_queries.attach_carriers`); the "All Variants" sample view only shows that sample's genotype (`sample`).
+> Dashboard charts are cached for 10 minutes (and recomputed when the variant/sample counts change).
+> The Werkzeug debugger is off unless you start the app with `FLASK_DEBUG=1`.
 
 ### 4 - Enable the JSON endpoints
 
@@ -103,14 +131,45 @@ If an ingest fails half way, `ingestion_log` shows `failed`. Re-run the same com
 
 ---
 
+## Migrating from the v1 layout (rebuild from the TSVs)
+
+The v1 and v2 layouts cannot share a database, so rebuild from the original TSVs.
+
+```bash
+# 0. Keep a backup of the old database (restore later with mongorestore --archive --gzip)
+docker exec wes_variantdb sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
+    --authenticationDatabase admin --archive --gzip' > backup_v1.archive.gz
+
+# 1. Drop the old container + volume (check the volume name with: docker volume ls)
+docker compose down
+docker volume rm genvardb-mongodb_mongo_data
+
+# 2. Update .env from env.example, then start the new database (indexes are created on first start)
+docker compose up -d
+docker logs wes_variantdb 2>&1 | grep "All indexes created"
+
+# 3. Load genes, then every sample (sequentially)
+source .venv/bin/activate
+python -m ingestion.load_genes --file supplementary/gene_hpo_omim.tsv
+ls sample_files | while read file; do
+    python -m ingestion.ingest --file sample_files/"${file}" --sample-id "${file%.tsv}" --batch batch_01
+done
+
+# 4. Verify
+python -m ingestion.verify_db
+```
+
+---
+
 ## Project structure
 
 ```
-wes-db/
+GenMongoDB/
 ├── db
 │   ├── api.py                      JSON endpoints (read-only)
 │   └── init_indexes.js             All MongoDB indexes (auto-applied on first start)
 ├── docker-compose.yml              Container setup (memory/CPU limits, zstd, slow-query log)
+├── docs                            Full documentation (start at docs/README.md)
 ├── env.example                     Credential + resource template
 ├── flask_frontend
 │   ├── app.py                      Main Flask app script
@@ -182,7 +241,7 @@ gene_symbol, acmg_class, gnomad_exomes_af, gnomad_genomes_af      (copied from t
 ### `samples`
 
 ```
-_id / sample_id   AhmedRasmiAbdelFattah260188253
+_id / sample_id   S001
 metadata{}        filename, batch, ingested_at
 stats{}           total_variants, het_count, hom_count, skipped
 ```
@@ -296,17 +355,3 @@ Before any network-accessible deployment:
 1. Set strong passwords in `.env`
 2. MongoDB is published on `127.0.0.1` by default (`MONGO_BIND`); never expose port `27017` to the internet
 3. Never commit `.env`
-
-
----
-
-## Notes
-
-
-`db/init_indexes.js` runs automatically **only the first time, on an empty data volume**.
-For an existing database apply it by hand:
-
-```bash
-docker exec -i wes_variantdb mongosh -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" \
-    --authenticationDatabase admin "$MONGO_DATABASE" < db/init_indexes.js
-```

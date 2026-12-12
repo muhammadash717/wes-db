@@ -72,3 +72,7 @@ backup_*
 dump/
 *.bson
 *.bson.gz
+
+# Gene / HPO / OMIM reference table: not patient data, so track it
+!supplementary/gene_hpo_omim.tsv
+

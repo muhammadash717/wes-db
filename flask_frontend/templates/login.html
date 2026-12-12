@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Sign In · GenMongoDB{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center style-login-row">
+    <div class="col-md-3">
+        <div class="card shadow-lg border-0 rounded-3">
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <i class="fa-solid fa-dna fa-3x text-primary mb-2"></i>
+                    <h3 class="fw-bold">GenMongoDB</h3>
+                    <p class="text-muted small">WES Variant Analysis & Cohort Management Platform</p>
+                </div>
+                <form method="POST" action="{{ url_for('login') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="Enter root username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Password</label>
+                        <input type="password" name="password" class="form-control" placeholder="Enter root password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                        <i class="fa-solid fa-right-to-bracket me-1"></i> Sign In
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -396,9 +396,9 @@ def search_variants(
             raise HTTPException(400, "'start' requires 'chr'")
         conds.append({"pos": start} if end is None else {"pos": {"$gte": start, "$lte": end}})
     if ref:
-        conds.append({"ref": ref})
+        conds.append({"ref": ref.strip().upper()})
     if alt:
-        conds.append({"alt": alt})
+        conds.append({"alt": alt.strip().upper()})
     if omim:
         conds.append({"gene_symbol": {"$in": symbols_for("OMIM", omim)}})
     if hpo:

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Samples Index ({{ samples|length }}) · GenMongoDB{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold"><i class="fa-solid fa-vials text-primary me-2"></i>Samples Index</h2>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body" id="samples-index-wrapper"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const samplesData = {{ samples | tojson }};
+
+$(document).ready(function() {
+    // 1. Inject the HTML button into each sample row dynamically
+    samplesData.forEach(row => {
+        row['Actions'] = `<a href="/samples/${row._id}" class="btn btn-sm btn-primary text-nowrap"><i class="fa-solid fa-dna me-1"></i> View Variants</a>`;
+    });
+
+    // 2. Generate the table
+    createInteractiveTable('#samples-index-wrapper', samplesData, "samples_index.tsv");
+});
+</script>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard · GenMongoDB{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Dashboard Overview</h2>
+    <span class="badge bg-secondary p-2"><i class="fa-solid fa-database me-1"></i> Live Database Analytics</span>
+</div>
+
+<!-- 5 Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col">
+        <div class="card border-0 shadow-sm border-start border-4 border-primary">
+            <div class="card-body py-3">
+                <div class="text-muted small">Total Variants</div>
+                <div class="fs-3 fw-bold">{{ stats.total_variants }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card border-0 shadow-sm border-start border-4 border-info">
+            <div class="card-body py-3">
+                <div class="text-muted small">Total Samples</div>
+                <div class="fs-3 fw-bold">{{ stats.total_samples }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card border-0 shadow-sm border-start border-4 border-danger">
+            <div class="card-body py-3">
+                <div class="text-muted small">P/LP Variants</div>
+                <div class="fs-3 fw-bold text-danger">{{ stats.pathogenic }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card border-0 shadow-sm border-start border-4 border-warning">
+            <div class="card-body py-3">
+                <div class="text-muted small">Novel Variants</div>
+                <div class="fs-3 fw-bold text-warning">{{ stats.novel }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card border-0 shadow-sm border-start border-4 border-success">
+            <div class="card-body py-3">
+                <div class="text-muted small">Singletons</div>
+                <div class="fs-3 fw-bold text-success">{{ stats.singletons }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 6 Graphs Section -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-semibold">Top Genes (All Variants)</div>
+            <div class="card-body"><canvas id="chartTopGenesAll"></canvas></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-semibold">Top Genes (P/LP Variants)</div>
+            <div class="card-body"><canvas id="chartTopGenesPLP"></canvas></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-semibold">Top Genes (INDELs)</div>
+            <div class="card-body"><canvas id="chartTopGenesIndels"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-semibold">ACMG Class Distribution</div>
+            <div class="card-body"><canvas id="chartACMG"></canvas></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-semibold">Variant Effects</div>
+            <div class="card-body"><canvas id="chartEffect"></canvas></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white fw-semibold">Cohort Frequency Distribution</div>
+            <div class="card-body"><canvas id="chartFreq"></canvas></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $.getJSON('/api/dashboard/charts', function(data) {
+        // Helper Bar Chart Generator
+        function makeBarChart(id, labels, values, color) {
+            new Chart(document.getElementById(id), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ data: values, backgroundColor: color }]
+                },
+                options: { plugins: { legend: { display: false } }, responsive: true }
+            });
+        }
+
+        // Helper Pie Chart Generator
+        function makePieChart(id, labels, values) {
+            new Chart(document.getElementById(id), {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: ['#dc3545', '#ffc107', '#0d6efd', '#198754', '#6c757d', '#0dcaf0']
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+
+        makeBarChart('chartTopGenesAll', data.top_genes_all.map(x => x._id || 'N/A'), data.top_genes_all.map(x => x.count), '#0d6efd');
+        makeBarChart('chartTopGenesPLP', data.top_genes_plp.map(x => x._id || 'N/A'), data.top_genes_plp.map(x => x.count), '#dc3545');
+        makeBarChart('chartTopGenesIndels', data.top_genes_indels.map(x => x._id || 'N/A'), data.top_genes_indels.map(x => x.count), '#198754');
+        
+        makePieChart('chartACMG', data.acmg_dist.map(x => x._id || 'Unclassified'), data.acmg_dist.map(x => x.count));
+        makePieChart('chartEffect', data.effect_dist.map(x => x._id || 'Unknown'), data.effect_dist.map(x => x.count));
+
+        // Frequency Bins
+        const freqLabels = ['< 1%', '1% - 5%', '5% - 10%', '10% - 50%', '> 50%'];
+        const freqValues = data.freq_bins.map(x => x.count);
+        makeBarChart('chartFreq', freqLabels, freqValues, '#6f42c1');
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% block title %}Variant Search · GenMongoDB{% endblock %}
+{% block content %}
+<h2 class="fw-bold mb-3"><i class="fa-solid fa-magnifying-glass text-primary me-2"></i>Variant Search</h2>
+
+<!-- 4 Navigation Tabs -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white">
+        <ul class="nav nav-tabs card-header-tabs" id="searchTabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-gene">Gene / ACMG</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-hgvs">Variant / HGVS</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-pheno">Phenotype / Disease</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-genomic">Genomic Region / dbSNP</button>
+            </li>
+        </ul>
+    </div>
+    <div class="card-body p-4">
+        <div class="tab-content" id="searchTabContent">
+            
+            <!-- Tab 1: Gene/ACMG -->
+            <div class="tab-pane fade show active" id="tab-gene">
+                <form id="form-gene" class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Gene Symbol</label>
+                        <input type="text" id="gene-input" class="form-control" placeholder="e.g., PROK2">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">ACMG Classification</label>
+                        <select id="acmg-select" class="form-select">
+                            <option value="">-- All Classifications --</option>
+                            <option value="Pathogenic">Pathogenic</option>
+                            <option value="Likely Pathogenic">Likely Pathogenic</option>
+                            <option value="VUS">VUS</option>
+                            <option value="Likely Benign">Likely Benign</option>
+                            <option value="Benign">Benign</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-search me-1"></i> Search</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Tab 2: HGVS -->
+            <div class="tab-pane fade" id="tab-hgvs">
+                <form id="form-hgvs" class="row g-3 align-items-end">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">HGVS Notation (c. or p.)</label>
+                        <input type="text" id="hgvs-input" class="form-control" placeholder="e.g., c.232G>T or p.Gly78*">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Gene Symbol (Optional)</label>
+                        <input type="text" id="hgvs-gene-input" class="form-control" placeholder="e.g., PROK2">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-search me-1"></i> Search</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Tab 3: Phenotype/Disease -->
+            <div class="tab-pane fade" id="tab-pheno">
+                <form id="form-pheno" class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">OMIM Disease Search</label>
+                        <input type="text" id="omim-input" class="form-control" placeholder="e.g., Usher">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">HPO Term Search</label>
+                        <input type="text" id="hpo-input" class="form-control" placeholder="e.g., infertility">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-search me-1"></i> Search</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Tab 4: Genomic Region/dbSNP -->
+            <div class="tab-pane fade" id="tab-genomic">
+                <form id="form-genomic" class="row g-3 align-items-end">
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">Chr</label>
+                        <select id="chr-select" class="form-select">
+                            <option value="">Chr...</option>
+                            {% for c in range(1, 23) %}<option value="{{c}}">{{c}}</option>{% endfor %}
+                            <option value="X">X</option><option value="Y">Y</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Position / Region</label>
+                        <input type="text" id="pos-input" class="form-control" placeholder="71774498 or 71774497-71774499">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">Ref</label>
+                        <input type="text" id="ref-input" class="form-control" placeholder="e.g., C">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">Alt</label>
+                        <input type="text" id="alt-input" class="form-control" placeholder="e.g., A">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">dbSNP rsID</label>
+                        <input type="text" id="rsid-input" class="form-control" placeholder="e.g., rs868109280">
+                    </div>
+                    <div class="col-md-12 text-end">
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-search me-1"></i> Search Genomic</button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Output Results (Two Tables) -->
+<div id="results-container" class="d-none">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold"><i class="fa-solid fa-dna text-primary me-2"></i>Matching Variants</div>
+        <div class="card-body" id="variants-table-wrapper"></div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold"><i class="fa-solid fa-vials text-info me-2"></i>Carrier Samples Summary</div>
+        <div class="card-body" id="samples-table-wrapper"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let resultsTitleSet = false;
+const activeTabName = () => $('#searchTabs .nav-link.active').text().trim();
+
+// Before any search: title follows the selected tab
+$('#searchTabs button[data-bs-toggle="tab"]').on('shown.bs.tab', function() {
+    if (!resultsTitleSet) setPageTitle('Variant Search', activeTabName());
+});
+
+function executeSearch(mode, data) {
+    $.ajax({
+        url: '/api/search',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ mode: mode, data: data }),
+        success: function(resp) {
+            $('#results-container').removeClass('d-none');
+            resultsTitleSet = true;
+            setPageTitle('Variant Search', activeTabName(), `${resp.variants.length} variants`);
+            
+            // Pass only the data and the filename
+            createInteractiveTable('#variants-table-wrapper', resp.variants, "variants_search_results.tsv");
+            createInteractiveTable('#samples-table-wrapper', resp.sample_summary, "sample_carriers_summary.tsv");
+        },
+        error: function(err) {
+            alert("Error running search: " + (err.responseJSON ? err.responseJSON.error : "Server error"));
+        }
+    });
+}
+
+$('#form-gene').submit(function(e) { e.preventDefault(); executeSearch('gene_acmg', { gene: $('#gene-input').val(), acmg: $('#acmg-select').val() }); });
+$('#form-hgvs').submit(function(e) { e.preventDefault(); executeSearch('hgvs', { hgvs: $('#hgvs-input').val(), gene: $('#hgvs-gene-input').val() }); });
+$('#form-pheno').submit(function(e) { e.preventDefault(); executeSearch('phenotype', { omim: $('#omim-input').val(), hpo: $('#hpo-input').val() }); });
+$('#form-genomic').submit(function(e) { e.preventDefault(); executeSearch('genomic', { chr: $('#chr-select').val(), pos: $('#pos-input').val(), ref: $('#ref-input').val(), alt: $('#alt-input').val(), rsid: $('#rsid-input').val() }); });
+</script>
+{% endblock %}

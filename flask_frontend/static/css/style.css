@@ -1,0 +1,162 @@
+/* ==========================================================================
+   1. Global & Page Layout
+   ========================================================================== */
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: #f8f9fa;
+}
+
+.style-login-row {
+    min-height: 80vh;
+}
+
+/* ==========================================================================
+   2. Table Headers & Alignment
+   ========================================================================== */
+table.dataTable th {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    position: relative !important;
+    user-select: none;
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+table.dataTable td {
+    text-align: center !important;
+    vertical-align: middle !important;
+    overflow: hidden;
+}
+
+.column-search-row th {
+    padding: 4px !important;
+}
+
+/* Center text within column search input boxes */
+table.dataTable .col-search {
+    text-align: center;
+}
+
+/* Center selected text inside the row label dropdown */
+table.dataTable .row-label-select {
+    font-size: 0.8rem;
+    padding: 2px 4px;
+    text-align: center;
+    text-align-last: center;
+}
+
+/* Prevent non-resizable columns (like Label) from showing resize handles */
+table.dataTable th.no-resize {
+    resize: none !important;
+    overflow: hidden;
+}
+
+/* ==========================================================================
+   3. Drag-and-Drop Column Resize Handles
+   ========================================================================== */
+.resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 20;
+    user-select: none;
+}
+
+body.col-resizing {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+/* Highlight line when hovering or actively dragging a column border */
+.resize-handle:hover,
+.resize-handle.resizing {
+    background-color: #0d6efd;
+    width: 4px;
+}
+
+/* ==========================================================================
+   4. Cell Content (scalars, lists, nested objects)
+   ========================================================================== */
+table.dataTable tbody td .cell-content {
+    max-height: 150px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    white-space: normal;
+    word-break: break-word;
+    text-align: center;
+    margin: 0 auto;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+}
+
+/* Lists and nested objects read better left-aligned */
+table.dataTable tbody td .cell-content.complex {
+    text-align: left;
+}
+
+/* Clipped cells: click to expand, click again to collapse */
+table.dataTable tbody td .cell-content.is-overflowing {
+    cursor: zoom-in;
+    box-shadow: inset 0 -14px 10px -10px rgba(13, 110, 253, 0.45);
+}
+
+table.dataTable tbody td .cell-content.expanded {
+    max-height: none;
+    overflow-y: visible;
+    cursor: zoom-out;
+}
+
+/* key: value pairs inside grouped dictionaries (e.g., acmg{}, stats{}) */
+.cell-content .kv {
+    line-height: 1.35;
+    padding: 1px 0;
+}
+
+table.dataTable td strong {
+    color: #495057;
+    margin-right: 4px;
+}
+
+/* Indented block for objects/lists nested inside a key */
+.cell-content .kv-nested {
+    margin-left: 10px;
+    padding-left: 8px;
+    border-left: 2px solid #dee2e6;
+}
+
+/* One entry per line for arrays such as OMIM or HPO terms */
+.cell-content .cell-list-item {
+    position: relative;
+    padding: 2px 0 2px 14px;
+    line-height: 1.35;
+}
+
+.cell-content .cell-list-item::before {
+    content: "\2022";
+    position: absolute;
+    left: 2px;
+    color: #495057;
+    font-weight: bold;
+}
+
+.cell-content .cell-list-item + .cell-list-item {
+    border-top: 1px dashed #dee2e6;
+}
+
+/* Custom subtle scrollbar for tall cells */
+table.dataTable tbody td .cell-content::-webkit-scrollbar {
+    width: 4px;
+}
+
+table.dataTable tbody td .cell-content::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 4px;
+}
