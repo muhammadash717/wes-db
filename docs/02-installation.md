@@ -7,7 +7,7 @@
 | Linux server | Any distribution with Docker |
 | Docker Engine + Docker Compose v2 | `docker compose version` must work (the commands use `docker compose`, not `docker-compose`) |
 | Python 3.10 or newer | For ingestion, the API and the web app. A virtual environment is recommended |
-| ~20 GB free disk | The dataset is about 8 GB; leave room for indexes, backups and growth |
+| ~100 GB free disk | Leave room for indexes, backups and growth |
 | RAM | MongoDB is capped at 16 GB cache / 32 GB container by default; the dataset fits in RAM many times over |
 | A modern browser | The web app loads jQuery, Bootstrap, DataTables, Chart.js and Font Awesome from public CDNs |
 
@@ -26,7 +26,7 @@ Python packages (your `requirements.txt` should list these):
 
 ```bash
 # 1. Get the code
-cd GenMongoDB
+cd wes-db
 
 # 2. Configure credentials and limits
 cp env.example .env
