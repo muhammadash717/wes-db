@@ -95,32 +95,6 @@ curl -OJ 'http://127.0.0.1:8000/api/variants?sample=S001&acmg=pathogenic&max_af=
 curl 'http://127.0.0.1:8000/api/variants/lookup?chr=chr3&pos=71774498&ref=C&alt=A'
 ```
 
-### Python
-
-```python
-import requests
-
-BASE = "http://127.0.0.1:8000"
-
-r = requests.get(f"{BASE}/api/variants", params={
-    "gene": "PROK2", "fields": "hgvs_c,acmg.acmg_classification,cohort", "limit": 100})
-r.raise_for_status()
-data = r.json()
-print(data["total"], "matches")
-for v in data["results"]:
-    print(v["_id"], v["hgvs_c"], v["cohort"]["frequency"])
-
-# page through a larger result
-skip, rows = 0, []
-while True:
-    page = requests.get(f"{BASE}/api/variants",
-                        params={"acmg": "pathogenic", "fields": "gene_symbol,hgvs_c", "limit": 500, "skip": skip}).json()
-    rows += page["results"]
-    skip += page["count"]
-    if page["count"] < 500:
-        break
-```
-
 ## 7.5 The rare filter (`max_af`)
 
 `max_af=0.01` keeps a variant when **any** of these is true:

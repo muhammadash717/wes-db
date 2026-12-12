@@ -178,3 +178,39 @@ for d in cur:
 * **Frequency** is `sample_count / (number of samples in the database)` and changes as samples are added.
 * The module connects when it is imported. If MongoDB is down it prints `Failed to connect to MongoDB server` and exits.
 * Results are plain dictionaries copied out of MongoDB: modifying them does not change the database.
+
+---
+
+## Query examples (Summarized)
+
+```python
+from db_queries import *
+
+get_db_variants()      # total variants (metadata read, instant)
+get_db_samples()       # total samples
+get_db_pathogenic()    # pathogenic or likely pathogenic
+get_db_novel()         # novel variants (not in gnomAD, dbSNP or ClinVar)
+get_db_singletons()    # variants present in only one sample
+get_db_stats()         # all of the above in one call
+get_pathogenic_per_gene()   # {gene: number of P/LP variants}
+
+by_gene("PROK2");  by_gene("PROK2", "Pathogenic")
+by_acmg("Pathogenic")
+by_hgvs("c.232G>T", "PROK2");  by_hgvs("p.Gly78*")
+by_dbsnp("rs868109280")
+by_position("3", "71774498");  by_position("3", "71774497", "71774499")
+by_ref_alt("3", "71774498", "C", "A")
+by_omim("Usher");  by_hpo("infertility");  by_clinvar("pathogenic")
+get_gene("PROK2");  get_carriers("3:71774498:C:A")
+
+list_db_samples();  sample_info("S001")
+get_sample_rare_pathogenic("S001")   # rare (gnomAD < 1%) && P/LP
+get_sample_priority_20("S001")       # priority score > 20
+get_sample_unique_variants("S001")   # only in this sample
+get_sample_all_variants("S001")
+get_shared_variants("S001", "S002")
+
+filter_by_sample(by_omim("Usher"), "S001")
+get_common_dicts(by_omim("Usher"), by_hpo("infertility"))
+export_tsv(by_omim("Usher"), "usher_variants.tsv")
+```
